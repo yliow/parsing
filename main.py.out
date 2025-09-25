@@ -1,0 +1,16 @@
+\begin{console}[frame=single, , commandchars=~!$]
+[student@localhost parsing] python recursivedescentparser1.py
+[2]
+Trying S rule 1 ... [2]
+b: False
+Trying S rule 2 ... [2]
+b: False
+Trying S rule 3 ... [2]
+b: False
+Trying S rule 4 ...
+Trying T rule 1 ... [2]
+b: True
+x: (T1 2)
+(S4 (T1 2))
+\end{console}
+

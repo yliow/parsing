@@ -1,0 +1,727 @@
+\section{Parsing}
+
+\newcommand\TERM{\texttt{TERM}}
+\newcommand\EXPR{\texttt{EXPR}}
+\newcommand\SUM{\texttt{SUM}}
+\newcommand\PROD{\texttt{PROD}}
+\newcommand\ID{\texttt{id}}
+\newcommand\IDa{\texttt{ID1}}
+\newcommand\IDb{\texttt{ID2}}
+
+Parsing refers to the process of taking a string (such as the source file
+of a program written in a specific programming language) and
+producing a data structure such a parse tree or abstract syntax tree.
+
+Usually the string is broken up into meaningful substrings.
+Tokens are produced from these substrings.
+This part is called lexical analysis.
+
+The parsing process can either have a complete lexical analysis step
+or the process computes tokens on the fly.
+
+Note that the tree produced in a parse tree (in the case of a general
+context free grammar) 
+or concrete syntax tree (in the case of the grammar for a programming
+language).
+This means that in the nodes, grammar variables are present.
+
+In the case of this expression:
+\begin{console}
+a + b * c
+\end{console}
+(where $a$ and $b$ and $c$ are variables)
+with the following grammar:
+\begin{align*}
+\EXPR &\rightarrow \EXPR \, \texttt{+} \, \EXPR \\
+\EXPR &\rightarrow \EXPR \, \texttt{*} \, \EXPR \\
+\EXPR  &\rightarrow \ID \\
+\ID &\rightarrow \texttt{a}\ID \, | \,
+                  \texttt{b}\ID \, | \,
+                  \texttt{c}\ID \, |\,
+                  \texttt{a}     \, |\,
+                  \texttt{b}     \, |\,
+                  \texttt{c}
+\end{align*}
+The terminals are \verb!+!, \verb!*!, \verb!a!, \verb!b!, \verb!c!.
+For simplicity I assume that only \verb!a!, \verb!b!, \verb!c!
+are used for variable names.
+
+Suppose for simplification, I only want to focus on parsing
+and not lexing, i.e., I assume that the stream that I'm parsing
+with is a stream of tokens.
+For instance instead of \verb!a!, it's actually something like
+\verb!id! where \verb!id! is a token.
+In more details, say \verb!id! is an object
+such that \verb!id.name! is \verb!"a"! this will then
+allow us to lookup a symbol table (example: hashtable)
+so that we can access information about variable \verb!a!.
+In the parsing process, I don't care about the value.
+Therefore, although the source looks like this:
+\[
+\texttt{a + b * c}
+\]
+after lexing, I'm actually looking this list of tokens:
+\[
+\texttt{[id("a"), plus, id("b"), mult, id("c")]}
+\]
+where \verb!id("a")! has the obvious meaning.
+For simplicity, I'm going to write \verb!+! and \verb!*! instead of
+\verb!plus! and \verb!mult! respectively.
+Also, when the context is clear, I will write \verb!id! instead of
+\verb!id("a")!.
+The token stream becomes
+\[
+\texttt{[id, +, id, *, id]}
+\]
+
+So anyway, because of the lexical analysis stage, the above simplifies to
+this grammar:
+\begin{align*}
+\EXPR &\rightarrow \EXPR \, \texttt{+} \, \EXPR \\
+\EXPR &\rightarrow \EXPR \, \texttt{*} \, \EXPR \\
+\EXPR  &\rightarrow \ID
+\end{align*}
+where \verb!id! is now treated as a terminal symbol in the grammar.
+Remember that at this stage you should
+view the \verb!+! not as a substring of the source
+code but rather as a token.
+
+So for the expreesion \verb!a + b * c! (or \verb!id + id * id!),
+we have a parse tree that looks like this:
+
+\begin{python}
+from latextool_basic import *
+
+def r(x,y,s):
+    return Rect(x0=x, y0=y, x1=x+1, y1=y+0.5, label=r"\texttt{%s}" % s)
+
+def l(r1, r2):
+    return Line(points=[r1.bottom(), r2.top()], linewidth=0.001)
+
+plot = Plot()
+
+d = positions(r'''
+    A
+    
+ B  C  D 
+ 
+ H   E F G
+
+     J   K
+''', xscale=1.0, yscale=0.5)
+
+label = {'A':'EXPR',
+         'B':'EXPR',
+         'C':'+',
+         'D':'EXPR',
+         'E':'EXPR',
+         'F':'*',
+         'G':'EXPR',
+         'H':'id', 'J':'id', 'K':'id', 'L':'b',
+         'M':'c', 
+         }
+       
+plot = Plot()
+node = {}
+for k in d.keys():
+    x, y = d[k]
+    node[k] = r(x, y, label[k])
+    plot += node[k]
+
+for u, vs in {'A':['B', 'C', 'D'],
+              'B':['H'],
+              'D':['E','F','G'],
+              'E':['J'],
+              'G':['K'],
+               }.items():
+    for v in vs:
+        plot += l(node[u], node[v])
+    
+print plot
+\end{python}
+
+The abstract syntax tree looks like this:
+
+\begin{python}
+from latextool_basic import *
+
+def r(x,y,s):
+    return Rect(x0=x, y0=y, x1=x+1, y1=y+0.5, label=r"\texttt{%s}" % s)
+
+def l(r1, r2):
+    return Line(points=[r1.bottom(), r2.top()], linewidth=0.001)
+
+plot = Plot()
+
+d = positions(r'''
+    A
+    
+  B   D 
+ 
+     E G
+''', xscale=1.0, yscale=0.5)
+
+label = {'A':'+',
+         'B':'id',
+         'D':'*',
+         'E':'id',
+         'F':'*',
+         'G':'id'}
+       
+plot = Plot()
+
+node = {}
+
+for k in d.keys():
+    x, y = d[k]
+    node[k] = r(x, y, label[k])
+    plot += node[k]
+
+for u, vs in {'A':['B', 'D'],
+              'D':['E','G'],
+               }.items():
+    for v in vs:
+        plot += l(node[u], node[v])
+    
+print plot
+\end{python}
+
+The abstract syntax tree (AST) is simpler.
+In particular, if tokens for parentheses (to enforce a certain order
+of operations)
+are present in the source code, then when you arrive at the AST,
+the parentheses tokens are not present anymore.
+The grammar variables are also missing.
+Only grammar terminals are left.
+
+Right now, I'm only interested in building the parse tree (the concrete one).
+However this grammar is terrible: it is ambiguous.
+
+Because I'm evaluating bottom up, I want operators to be evaluated first
+to be as deep as possible into the tree.
+In the case of \verb!+! and \verb!*!, by convention \verb!*! goes first.
+So instead of
+\begin{align*}
+\EXPR &\rightarrow \EXPR \, \texttt{+} \, \EXPR \\
+\EXPR &\rightarrow \EXPR \, \texttt{*} \, \EXPR \\
+\EXPR  &\rightarrow \ID \\
+\end{align*}
+I change it to this so that I have {\it layers}:
+\begin{align*}
+\EXPR  &\rightarrow \SUM \\
+\SUM   &\rightarrow \SUM \, \texttt{+} \, \SUM \\
+\SUM   &\rightarrow \ID \\
+\SUM   &\rightarrow \PROD \\
+\PROD  &\rightarrow \PROD \, \texttt{*} \, \PROD \\
+\PROD  &\rightarrow \ID \\
+\end{align*}
+The point:
+The only way to get to \verb!*! is for us to go \verb!SUM! first
+and then to \verb!PROD! and you cannot go from \verb!PROD! to \verb!SUM!.
+This will make sure that products are \textit{deep}.
+
+Another issue is that \verb!+! is left associative, meaning
+\[
+x + y + z = (x + y) + z
+\]
+In terms of a tree, we want a string of additions to be \lq\lq left deep''
+(or left heavy, if you like).
+This means that the general rule for recursion should be like this:
+\[
+\SUM \rightarrow \SUM + \texttt{TERM}
+\]
+where \verb!TERM! is a variable producing constants, variables, etc.
+(non--repeating).
+For simplity, we are only considering variables so
+\[
+\SUM \rightarrow \SUM + \texttt{id}
+\]
+Changing the above to make addition and multiplication
+left associative, I now have
+\begin{align*}
+\EXPR  &\rightarrow \SUM \\
+\SUM   &\rightarrow \SUM \, \texttt{+} \, \ID \\
+\SUM   &\rightarrow \ID \\
+\SUM   &\rightarrow \PROD \\
+\PROD  &\rightarrow \PROD \, \texttt{*} \, \ID \\
+\PROD  &\rightarrow \ID
+\end{align*}
+But there's a problem:
+Now \SUM\ cannot derive for instance \verb!a + b * c!.
+So to fix that, I do want \SUM\ to derive \verb!SUM + PROD!.
+This is not a problem if you're worried about \verb!a + b! since
+\SUM\ can derive \verb!SUM + PROD! and \verb!PROD! can still derive
+\ID.
+\begin{align*}
+\EXPR  &\rightarrow \SUM \\
+\SUM   &\rightarrow \SUM \, \texttt{+} \, \PROD \\
+\SUM   &\rightarrow \ID \\
+\SUM   &\rightarrow \PROD \\
+\PROD  &\rightarrow \PROD \, \texttt{*} \, \ID \\
+\PROD  &\rightarrow \ID \\
+\end{align*}
+I can simplify this slightly: $\EXPR \rightarrow \SUM$ and
+$\SUM \rightarrow \SUM + \PROD$.
+I might as well just do $\EXPR \rightarrow \EXPR + \PROD$ -- duh.
+Also, note that I do not need $\SUM \rightarrow \ID$ since
+I have $\SUM \rightarrow \PROD$ and $\PROD \rightarrow \ID$.
+So now I have
+\begin{align*}
+\EXPR  &\rightarrow \EXPR \, \texttt{+} \, \PROD \\
+\EXPR   &\rightarrow \PROD \\
+\PROD  &\rightarrow \PROD \, \texttt{*} \, \ID \\
+\PROD  &\rightarrow \ID \\
+\end{align*}
+It's more standard to write the grammar in this form (just rename
+some symbols)
+\begin{align*}
+\EXPR  &\rightarrow \EXPR \, \texttt{+} \, \TERM \\
+\EXPR   &\rightarrow \TERM \\
+\TERM  &\rightarrow \TERM \, \texttt{*} \, \ID \\
+\TERM  &\rightarrow \ID
+\end{align*}
+OK. Good.
+The grammar is now unambiguous, builds parse trees that when used for
+evaluation (bottom-up) follows standard conventions of
+precedence and associativity.
+
+Using the above grammar, the parse tree for \verb!a + b + c! looks like
+this:
+
+\begin{python}
+from latextool_basic import *
+
+def r(x,y,s):
+    return Rect(x0=x, y0=y, x1=x+1, y1=y+0.5, label=r"\texttt{%s}" % s)
+
+def l(r1, r2):
+    return Line(points=[r1.bottom(), r2.top()], linewidth=0.001)
+
+plot = Plot()
+
+d = positions(r'''
+      A
+    
+   B  C  D 
+ 
+ H I Z   Q 
+
+ J   K
+ 
+ T
+''', xscale=1.0, yscale=0.5)
+
+label = {'A':'EXPR',
+         'B':'EXPR',
+         'C':'+',
+         'D':'TERM',
+         'H':'EXPR',
+         'I':'+',
+         'K':'id',
+         'J':'TERM',
+         'Q':'id',
+         'Z':'TERM',
+         'T':'id',
+}
+       
+plot = Plot()
+node = {}
+for k in d.keys():
+    x, y = d[k]
+    node[k] = r(x, y, label[k])
+    plot += node[k]
+
+edges = {'A':['B', 'C', 'D'],
+         'B':['H', 'I', 'Z'],
+         'D':['Q'],
+         'Z':['K'],
+         'J':['T'],
+         'H':['J'],
+         }
+for u, vs in edges.items():
+    for v in vs:
+        plot += l(node[u], node[v])
+
+print plot
+\end{python}
+
+The abstract syntax tree will look like this:
+\begin{python}
+from latextool_basic import *
+
+def r(x,y,s):
+    return Rect(x0=x, y0=y, x1=x+1, y1=y+0.5, label=r"\texttt{%s}" % s)
+
+def l(r1, r2):
+    return Line(points=[r1.bottom(), r2.top()], linewidth=0.001)
+
+plot = Plot()
+
+d = positions(r'''
+    A
+    
+   B D 
+ 
+  H Z   
+''', xscale=1.0, yscale=0.5)
+
+label = {'A':'+',
+         'B':'+',
+         'D':'id',
+         'H':'id',
+         'Z':'id',
+}
+       
+plot = Plot()
+node = {}
+for k in d.keys():
+    x, y = d[k]
+    node[k] = r(x, y, label[k])
+    plot += node[k]
+
+edges = {'A':['B', 'D'],
+         'B':['H', 'Z'],
+         }
+for u, vs in edges.items():
+    for v in vs:
+        plot += l(node[u], node[v])
+
+print plot
+\end{python}
+
+Should assume that a full token is read for a, b, c?
+So on reading a, get ID right away?
+
+\newpage{Different types of parsing algorithms}
+
+There are many types of parsing algorithms.
+The goal of a parsing algorithm is simply this:
+Given a list of tokens, compute a derivation
+from the given grammar that will derive the list of tokens.
+A parse tree is of course available once the derivation is known.
+Usually a parser builds the tree as it figures out the sequence
+of derivation to use.
+
+Parsing algorithms are divded into two broad classes:
+top-down and bottom-up.
+
+The CYK (Cooke--Younger--Kasami) algorithm is a general parsing algorithm:
+as long as a string can be produced by the grammar, CYK will
+produce a derivation of the string.
+The grammar must be transformed into CNF first.
+CYK is bottom--up and uses dynamic programming.
+The runtime $O(ng)$ where $g$ is the size of the context free grammar.
+
+An LL parsing algorithm is a top--down parsing algorithm that 
+read the tokens left-to-right and build a leftmost derivation.
+
+An LR parsing algorithm is a bottom--up parsing algorithm that
+reads the tokens left-to-right and build a rightmost derivation.
+The shift-reduce parsing algorithm is LR.
+
+
+TODO: Check diff LL, LR, SLR, LALR
+
+\newpage
+\section{LL parsing; recursive descent parsing}
+
+An LL parser is a parser that scans the list of tokens
+\underline{l}eft-to-right producing a \underline{l}eft derivation.
+
+An LL parser usually has to look at several unprocessed
+tokens to figure out what production rule to use.
+For instance consider the
+\begin{align*}
+  S &\rightarrow \texttt{(} S \texttt{)}
+  \,|\, \texttt{0+}S
+  \,|\, \texttt{1+}S \,|\, T \\
+  T &\rightarrow \texttt{2} \,|\, \texttt{3}
+\end{align*}
+If the word to derive is \verb!0+(1+2)!, then by looking
+at the next token to process, i.e., \verb!0!:
+\[
+\texttt{\underline{0}+(1+2)}
+\]
+we know that
+we should start with the derivation
+\[
+S \implies \texttt{0+}S
+\]
+In this case we did a \lq\lq lookahead'' of 1 step.
+Notice that we produced two terminals \verb!0+!.
+This means that to derive the string \verb!0+(1+2)!,
+we're done with the prefix \verb!0+!.
+Looking at the leftmost variable of $S$
+\[
+S \implies \texttt{0+}\underline{S}
+\]
+and looking at the first unprocessed terminal \texttt{(}:
+\[
+\texttt{0+\underline{(}1+2)}
+\]
+we must choose the production rule $S \rightarrow \texttt{(}S\texttt{)}$
+to get this derivation:
+\begin{align*}
+S
+&\implies \texttt{0+}S \\
+&\implies \texttt{0+(}S\texttt{)} 
+\end{align*}
+Now the prefix of \texttt{0+(1+2)}, i.e. $\texttt{0+(}$ is derived.
+The next terminal to be handled is \texttt{1}:
+\[
+\texttt{0+(\underline{1}+2)}
+\]
+and should be derived using variable $S$:
+\begin{align*}
+S
+&\implies \texttt{0+}S \\
+&\implies \texttt{0+(}\underline{S}\texttt{)} 
+\end{align*}
+Clearly the production rule to use is $S \rightarrow \texttt{1+}S$.
+With this, we now have this derivation:
+\begin{align*}
+S
+&\implies \texttt{0+}S \\
+&\implies \texttt{0+(}S\texttt{)} \\ 
+&\implies \texttt{0+(1+}S\texttt{)} \\ 
+\end{align*}
+Clearly at this point, we need $S$ to derive \texttt{2}.
+None of the rules derive \texttt{2} from $S$ directly.
+However we can use two production rules
+$S \rightarrow T \rightarrow \texttt{2}$
+to achieve that goal.
+\begin{align*}
+S
+&\implies \texttt{0+}S \\
+&\implies \texttt{0+(}S\texttt{)} \\ 
+&\implies \texttt{0+(1+}S\texttt{)} \\
+&\implies \texttt{0+(1+}T\texttt{)} \\ 
+&\implies \texttt{0+(1+2)} 
+\end{align*}
+
+An LL($k$) parsing algorithm is one that looks at (at most) the next $k$
+tokens in order to decide which production rule to use.
+
+The general picture for LL(1) is this:
+In the process of finding the derivation, if we arrive at
+$u V v$:
+\[
+S \implies \cdots \implies u V v
+\]
+where $u$ is a string of terminals
+and the next terminal in the string to be derived is \texttt{t}
+\[
+u \texttt{t} ...
+\]
+we need to be able to determine the production rule(s) that will
+give us
+\[
+V \implies \cdots \implies \texttt{t} ...
+\]
+In the general LL($k$) case, the \texttt{t} can be a string
+of more than one terminal.
+
+With the above in mind, I define
+\[
+\textsc{LookAhead}(V) = \{ x \,|\,
+S \implies \cdots \implies uVv \implies \cdots \implies ux
+\text{ with }
+ux \in \Sigma^*\}
+\]
+in other words, the lookahead set of variable $V$ is the
+set of  words (containing only terminals)
+that $V$ can derive when we start with the start symbol $S$.
+
+First let me do an example to compute
+\textsc{LookAhead}.
+Later I'll give you the algorithm.
+So say we have this grammar:
+\begin{align*}
+  S &\rightarrow Tbc \,|\, cTcd \\
+  T &\rightarrow a \,|\, b \,|\, \ep
+\end{align*}
+First let's compute $\textsc{LookAhead}(S)$.
+This is the set of strings (of terminals)
+that can be derived from $S$.
+Clearly the strings are
+\begin{align*}
+\{a, b, \ep\} \cdot \{bc\} \cup \{c\} \cdot \{a, b, \ep\} \cdot \{cd\}
+&= \{abc, bbc, bc\} \cup \{cacd, cbcd, ccd\}
+\end{align*}
+Note that the production rule $S \rightarrow Tbc$
+derives the strings $abc, bbc, bc$ while
+the production rule derives the string $cacb,cdcd,cd$.
+\begin{align*}
+  \textsc{LookAhead}(S \rightarrow Tbc) &= \{abc, bbc, bc\} \\
+  \textsc{LookAhead}(S \rightarrow cTcd) &= \{cacd, cbcd, ccd\} 
+\end{align*}
+So in this case the production rule $S \rightarrow Tbc$
+derives words starting with $a$ or $b$
+while the production $S \rightarrow cTcd$ derives words starting with
+$c$.
+In other words one single terminal lookahead and if the variable
+is $S$, i.e., we're at this point in the derivation:
+\[
+S \implies \cdots \implies babbbc \underline{S}...
+\]
+and the string to be derived looks like this:
+\[
+babbbc\underline{?}...
+\]
+where $\underline{S}...$ must derive $\underline{?}...$,
+then \underline{?} determines which production rule to use for
+$\underline{S}$.
+Note that
+\[
+\textsc{LookAhead}(S) =
+  \textsc{LookAhead}(S \rightarrow Tbc) 
+  \cup
+  \textsc{LookAhead}(S \rightarrow cTcd)
+\]
+Now if you think about it, for a variable $V$,
+if
+\begin{align*}
+V &\rightarrow u_0, \\
+V &\rightarrow u_1, \\
+\vdots & \\
+V &\rightarrow u_{n-1}
+\end{align*}
+are all the production rules for $V$, then
+\[
+\textsc{LookAhead}(V) =
+  \bigcup_{i = 0}^{n-1} \textsc{LookAhead}(V \rightarrow u_i)
+\]
+Correct?
+
+Let's now look at $\textsc{LookAhead}(T)$.
+We have 
+\begin{align*}
+\textsc{LookAhead}(T \rightarrow a)
+&= \{ax \in \Sigma^* \,|\, S \implies \cdots \implies uTv \implies \cdots \implies uax\}
+\\
+&= \{abc, acd\}
+\\
+\textsc{LookAhead}(T \rightarrow b)
+&= \{bbc, bcd\}
+\\
+\textsc{LookAhead}(T \rightarrow \ep)
+&= \{bc, cd\}
+\end{align*}
+So
+\[
+\textsc{LookAhead}(T) = \{abc, acd\} \cup \{bbc, bcd\} \cup \{bc, cd\}
+\]
+Now in this case, notice that if the next lookahead terminal is $a$
+and the variable to be used is $T$, we know that that
+the derivation is $T \rightarrow a$ -- look at $\{abc, acd\}$.
+However if the lookahead terminal is $b$, then things are not so clear.
+The second set of strings $\{bbc, bcd\}$ have words starting with $b$.
+But the set of words $\{bc, cd\}$ contains a word that starts with $b$.
+With two lookaheads, if the lookahead is $bb$, we know for sure
+the rule to use is $T \rightarrow b$.
+If the lookahead is $cd$, the rule to use $T \rightarrow \ep$.
+However if the lookahead is $bc$, again we don't know what rule to use.
+If there are only two terminals left, then the rule to use is
+$T \rightarrow \ep$.
+If there the lookahead is $bcd$ (lookahead of length $\leq 3$),
+then the rule to use
+is $T \rightarrow b$.
+
+This means that this grammar needs lookaheads of length $\leq 3$..
+
+It's clear that once we have all the
+$\textsc{LookAhead}(V)$ (for all variables $V$),
+we find a $k$ such that for all variables
+and all possible $k$--length terminal strings
+we know exactly which rule $V \rightarrow u$
+to use.
+The set $\textsc{LookAhead}(V \rightarrow u)$
+might contain very long strings, but sometimes
+shorter strings are enough.
+So I'll write
+$\textsc{LookAhead}_k(V \rightarrow u)$
+for prefix strings in 
+$\textsc{LookAhead}(V \rightarrow u)$
+of length $\leq k$.
+So in general, if $s = x_1x_2\cdots x_n$ is a string of length $n$
+$(x_i \in \Sigma$),
+then I'll write $s_k$ for $s$ if $k \geq n$ and $x_1\cdots x_k$ if $k \leq n$. 
+If $X$ is a set of strings, then I'll write
+$X_k$ for $\{s_k \,|\, s \in  X\}$.
+
+\newpage
+\section{LR parsing; shift-reduce parsing}
+
+An LR parser is a parser that scans the list of tokens
+\underline{l}eft-to-right and
+builds a \underline{r}ightmost derivation.
+Usually a parse tree is built at the same time.
+
+Differences: Shift-reduce uses a table lookup while recursive
+descent does not.
+Shift reduce is LR while recursive descent is LL.
+
+
+The parsing of \verb!ID + ID + ID!.
+Here's the grammar again:
+\begin{align*}
+\EXPR  &\rightarrow \EXPR \, \texttt{+} \, \TERM \\
+\EXPR   &\rightarrow \TERM \\
+\TERM  &\rightarrow \TERM \, \texttt{*} \, \ID \\
+\TERM  &\rightarrow \ID
+\end{align*}
+
+\begin{console}[numbers=left]
+Parse stack    Unprocessed tokens    Action
+                                     Initialize
+               id + id + id          Shift (push id onto stack)
+id             + id + id             Reduce (TERM -> id)
+TERM           + id + id             Reduce (EXPR -> TERM)
+EXPR           + id + id             Shift (push + onto stack)
+EXPR +         id + id               Shift (push id onto stack)
+EXPR + id      + id                  Reduce (TERM -> id)
+EXPR + TERM    + id                  Reduce (EXPR -> EXPR + TERM)
+EXPR           + id                  Shift (push + onto stack)
+EXPR +         id                    Shift (push id onto stack)
+EXPR + id                            Reduce (TERM -> id)
+EXPR + TERM                          Reduce (EXPR -> EXPR + TERM)
+EXPR
+\end{console}
+Therefore the rules used in the reduce steps (start with the last)
+gives us
+\begin{align*}
+\EXPR
+&\implies \EXPR \ \texttt{+} \ \TERM \\ 
+&\implies \EXPR \ \texttt{+} \ \ID \\
+&\implies \EXPR \ \texttt{+} \ \ID \\
+&\implies \EXPR \ \texttt{+} \ \TERM \ \texttt{+} \ \ID \\
+&\implies \EXPR \ \texttt{+} \ \ID \ \texttt{+} \ \ID \\
+&\implies \TERM \ \texttt{+} \ \ID \ \texttt{+} \ \ID \\
+&\implies \ID \ \texttt{+} \ \ID \ \texttt{+} \ \ID \\
+\end{align*}
+
+Notice that the derivation is rightmost.
+Also, note that the operation on the stack requires us to check not
+just the top but several items starting from the top;
+see for instance at line 9 where we need to to look at 3 items
+starting at the top.
+
+The above example of parsing uses two basic operations:
+shift and reduce.
+The shift moves a token from the token stream to a stack
+while the reduce replaces tokens at the top of the stack by
+a token.
+Note that a shift-reduce parser does not backtrack:
+i.e., it does not undo the creation of the parse tree.
+
+Shift-reduce parsers performs shift and reduce.
+There are many shift-reduce parser.
+Here are some shift-reduce parsers: LR($k$), SLR($k$), LALR($k$).
+(SLR = Simple LR, LALR = lookahead LR).
+The $k$ refers to the number of lookahead tokens
+The only difference between them are the decisions on
+whether to shift or reduce and which rule to use for reduce.
+A table is built from the grammar so that by looking at the top of the
+stack and $k$ unprocessed tokens, an action (shift or reduce) is read from
+the table.
+LR(0) $<$ SLR) $<$ LALR(1) $<$ LR(1)

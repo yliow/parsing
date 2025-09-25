@@ -1,0 +1,49 @@
+TERMINALS = ['(', ')', '0', '1', '2', '3', '+']
+VARIABLES = ['S', 'T']
+START = 'S'
+
+class Token:
+    pass
+
+class LPAREN(Token):
+
+    def __init__(self):
+        Token.__init__(self)
+        
+    def __repr__(self):
+        return '('
+        
+class RPAREN(Token):
+
+    def __init__(self):
+        Token.__init__(self)
+        
+    def __repr__(self):
+        return ')'
+
+class PLUS_OP(Token):
+
+    def __init__(self):
+        Token.__init__(self)
+        
+    def __repr__(self):
+        return '+'
+        
+class INT_VAL(Token):
+
+    def __init__(self, val):
+        Token.__init__(self)
+        self.val = val
+        
+    def __repr__(self):
+        return str(self.val)
+
+tokens = [INT_VAL(0),
+          PLUS_OP,
+          LPAREN,
+              INT_VAL(1), PLUS_OP, INT_VAL(2),
+          RPAREN]
+print tokens
+
+def parse(stream):
+    pass
